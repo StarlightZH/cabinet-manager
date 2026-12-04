@@ -48,7 +48,7 @@
 需要 Docker 和 Docker Compose。
 
 ```bash
-git clone <你的仓库地址> cabinet-manager
+git clone https://github.com/StarlightZH/cabinet-manager.git
 cd cabinet-manager
 mkdir -p data
 docker compose up -d --build
