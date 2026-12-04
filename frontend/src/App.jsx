@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react'
-import { Routes, Route, useLocation, useParams, useNavigate } from 'react-router-dom'
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Routes, Route, useLocation, useNavigationType, useParams, useNavigate } from 'react-router-dom'
 import { BottomNav } from './components/ui.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import { useDb, refresh } from './data.js'
-import { api } from './api.js'
+import { api, subscribeConnection, isConnected } from './api.js'
 
 import Home from './pages/Home.jsx'
 import Locations from './pages/Locations.jsx'
@@ -51,6 +51,51 @@ function Splash({ text = '正在打开…' }) {
     <div className="splash">
       <span className="splash-dot" />
       {text}
+    </div>
+  )
+}
+
+/**
+ * 换页时复位滚动。
+ *
+ * 浏览器只在前进/后退时自己记位置。SPA 里从一屏柜子点进详情，会停在
+ * 页面中间甚至底部，装到主屏后没有地址栏，这种"从半空开始"特别像出错。
+ * 前进则回到顶部，后退则回到上一次停留的位置。
+ */
+function ScrollManager() {
+  const { key } = useLocation()
+  const navType = useNavigationType()
+  const saved = useRef(new Map())
+
+  // 随手记录当前这一页滚到哪了（滚动事件本身很频繁，只写 Map 不做渲染）
+  useEffect(() => {
+    const remember = () => saved.current.set(key, window.scrollY)
+    window.addEventListener('scroll', remember, { passive: true })
+    return () => window.removeEventListener('scroll', remember)
+  }, [key])
+
+  useLayoutEffect(() => {
+    const y = navType === 'POP' ? saved.current.get(key) || 0 : 0
+    window.scrollTo(0, y)
+  }, [key])
+
+  return null
+}
+
+/**
+ * 连不上服务时的常驻提示。
+ *
+ * 装到主屏以后没有地址栏、没有刷新按钮，NAS 重启的那几十秒里
+ * 用户只会觉得"点了没反应"。这里把状态挑明，并给一个重试入口。
+ */
+function ConnectionBar() {
+  const online = useSyncExternalStore(subscribeConnection, isConnected, () => true)
+  if (online) return null
+  return (
+    <div className="conn-bar" role="status">
+      <span className="conn-dot" />
+      <span>连不上服务，看看 NAS 是不是没开</span>
+      <button onClick={() => refresh().catch(() => {})}>重试</button>
     </div>
   )
 }
@@ -142,30 +187,34 @@ export default function App() {
   const wide = pathname.endsWith('/edit') || pathname.startsWith('/print')
 
   return (
-    <div className={'app' + (wide ? ' wide' : '')}>
-      <Sidebar user={auth.user} />
-      <div className="main">
-        <ErrorBoundary key={pathname}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/locations" element={<Locations />} />
-            <Route path="/locations/manage" element={<LocationManager />} />
-            <Route path="/room/:id" element={<RoomView />} />
-            <Route path="/cabinet/:id" element={<CabinetView />} />
-            <Route path="/cabinet/:id/edit" element={<CabinetEditor />} />
-            <Route path="/loc/:id" element={<LocationDetail />} />
-            <Route path="/item/new" element={<ItemForm />} />
-            <Route path="/item/:id" element={<ItemForm />} />
-            <Route path="/search" element={<SearchPage />} />
-            <Route path="/print" element={<PrintLabels />} />
-            <Route path="/settings" element={<Settings user={auth.user} />} />
-            <Route path="/account" element={<Account user={auth.user} />} />
-            <Route path="/p/:token" element={<ScanLanding />} />
-            <Route path="*" element={<div className="empty-state">这个页面不存在</div>} />
-          </Routes>
-        </ErrorBoundary>
+    <>
+      <ConnectionBar />
+      <div className={'app' + (wide ? ' wide' : '')}>
+        <ScrollManager />
+        <Sidebar user={auth.user} />
+        <div className="main">
+          <ErrorBoundary key={pathname}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/locations" element={<Locations />} />
+              <Route path="/locations/manage" element={<LocationManager />} />
+              <Route path="/room/:id" element={<RoomView />} />
+              <Route path="/cabinet/:id" element={<CabinetView />} />
+              <Route path="/cabinet/:id/edit" element={<CabinetEditor />} />
+              <Route path="/loc/:id" element={<LocationDetail />} />
+              <Route path="/item/new" element={<ItemForm />} />
+              <Route path="/item/:id" element={<ItemForm />} />
+              <Route path="/search" element={<SearchPage />} />
+              <Route path="/print" element={<PrintLabels />} />
+              <Route path="/settings" element={<Settings user={auth.user} />} />
+              <Route path="/account" element={<Account user={auth.user} />} />
+              <Route path="/p/:token" element={<ScanLanding />} />
+              <Route path="*" element={<div className="empty-state">这个页面不存在</div>} />
+            </Routes>
+          </ErrorBoundary>
+        </div>
+        {!bare && <BottomNav />}
       </div>
-      {!bare && <BottomNav />}
-    </div>
+    </>
   )
 }

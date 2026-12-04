@@ -2,10 +2,32 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#F6F3ED" />
+    <!-- 中文物品名里常带数字，iOS 会自作主张识别成电话号码加下划线 -->
+    <meta name="format-detection" content="telephone=no,email=no,address=no" />
+
+    <!-- 装到主屏 -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="收纳管家" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
     <title>收纳管家 · 家里东西在哪</title>
+
+    <!-- 样式表加载前先把底色铺上，避免移动端白闪 -->
+    <style>
+      html { background: #f6f3ed; }
+      body { margin: 0; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

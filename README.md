@@ -98,6 +98,21 @@ docker-compose.yml
 docs/DEPLOY.md        部署与运维手册（含踩过的坑）
 ```
 
+## 装到手机主屏
+
+这个站点可以当 app 用，不必每次开浏览器输地址。
+
+- **iPhone / iPad**：Safari 打开 → 分享 → 「添加到主屏幕」。之后从主屏图标打开是全屏的，没有地址栏，状态栏和页面底色一致。
+- **Android**：Chrome 菜单 → 「添加到主屏幕」。纯 HTTP 下 Chrome 只做快捷方式（完整安装需要 HTTPS），图标和名称仍然正常。
+
+图标是品牌色底 + 三层柜子剪影，由 `scripts/make_icons.py` 用 Pillow 生成，改配色或造型后重跑一次即可：
+
+```bash
+./backend/.venv/bin/python scripts/make_icons.py
+```
+
+针对「当 app 用」做的几处处理：路由切换自动回到页顶（后退则回原位）、禁用下拉刷新（否则一拉整页重载、草稿全丢）、顶部让开刘海、触屏上输入框字号提到 16px（iOS 低于 16px 会整页放大且退不回来）、长按不弹「存储图像」、连不上服务时顶部常驻提示。
+
 ## 几个设计取舍
 
 **网格不是独立实体。** 格子就是 `locations` 表里的几行，带 `cell_row / cell_col / row_span / col_span`。删柜子靠外键 `ON DELETE CASCADE` 一次带走所有格子，不用写递归删除。

@@ -12,6 +12,34 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 连接状态。
+ *
+ * 家用 NAS 会重启、会断电，装到主屏以后没有地址栏也没有刷新按钮，
+ * 用户只看到「点了没反应」。所以把网络层的结果记下来，让界面能明说
+ * 「连不上服务」，而不是让每个操作各自弹一句 toast。
+ *
+ * 只有 fetch 本身抛错（断网 / 服务没起来）才算断开；4xx/5xx 说明服务在，
+ * 只是这次请求被拒，不当成断连。
+ */
+const connListeners = new Set()
+let connected = true
+
+export function subscribeConnection(fn) {
+  connListeners.add(fn)
+  return () => connListeners.delete(fn)
+}
+
+export function isConnected() {
+  return connected
+}
+
+function setConnected(next) {
+  if (next === connected) return
+  connected = next
+  for (const fn of connListeners) fn(next)
+}
+
 async function req(path, { method = 'GET', body, json } = {}) {
   const opts = { method, credentials: 'same-origin', headers: {} }
   if (json !== undefined) {
@@ -25,8 +53,10 @@ async function req(path, { method = 'GET', body, json } = {}) {
   try {
     res = await fetch(path, opts)
   } catch {
+    setConnected(false)
     throw new ApiError(0, '连不上服务，检查一下是不是断网了')
   }
+  setConnected(true)
 
   if (!res.ok) {
     let detail = `请求失败（${res.status}）`
