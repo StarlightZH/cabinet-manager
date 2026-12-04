@@ -101,6 +101,48 @@ function ConnectionBar() {
 }
 
 /**
+ * 数据是整份拉在内存里的，家里另一个人刚放进去的东西不会自己出现。
+ * 这里在「回到前台」和「页面一直开着」两个时机静默对一次数据库：
+ * 切回来那次最有用——装到主屏后没有刷新按钮，切出去再回来是最自然的动作。
+ *
+ * 编辑态（录入表单、布局草稿、打印页）不刷，免得把用户正在填的东西冲掉。
+ * 失败不提示：连不上时顶部那条常驻提示已经说明问题了。
+ */
+function useLivePull(enabled) {
+  useEffect(() => {
+    if (!enabled) return
+    let last = Date.now()
+
+    const pull = async () => {
+      if (document.visibilityState !== 'visible') return
+      // 切来切去很频繁，20 秒内不重复打
+      if (Date.now() - last < 20000) return
+      last = Date.now()
+      try {
+        await refresh()
+      } catch {
+        /* 交给顶部提示条 */
+      }
+    }
+
+    const onBack = () => {
+      if (document.visibilityState === 'visible') pull()
+    }
+
+    document.addEventListener('visibilitychange', onBack)
+    window.addEventListener('focus', onBack)
+    window.addEventListener('pageshow', onBack)
+    const timer = setInterval(pull, 90000)
+    return () => {
+      document.removeEventListener('visibilitychange', onBack)
+      window.removeEventListener('focus', onBack)
+      window.removeEventListener('pageshow', onBack)
+      clearInterval(timer)
+    }
+  }, [enabled])
+}
+
+/**
  * 兜底错误边界。
  * 家庭应用没有监控，出问题时最怕白屏——至少让用户看到发生了什么、能回首页。
  */
@@ -141,6 +183,9 @@ export default function App() {
   useDb()
 
   const [auth, setAuth] = useState({ phase: 'loading', user: null, error: '' })
+
+  const bare = pathname.endsWith('/edit') || pathname.startsWith('/print') || pathname.startsWith('/item/')
+  useLivePull(auth.phase === 'ready' && !bare)
 
   const boot = async () => {
     setAuth({ phase: 'loading', user: null, error: '' })
@@ -183,7 +228,6 @@ export default function App() {
     return <Login onDone={async (user) => { await refresh(); setAuth({ phase: 'ready', user, error: '' }) }} />
   }
 
-  const bare = pathname.endsWith('/edit') || pathname.startsWith('/print') || pathname.startsWith('/item/')
   const wide = pathname.endsWith('/edit') || pathname.startsWith('/print')
 
   return (

@@ -1,17 +1,38 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon, Thumb, Sec, MiniCabinet, ExpiryBadge } from '../components/ui.jsx'
+import { toast, toastError } from '../toast.js'
 import {
-  expiryBuckets, totals, items, allCabinets, pathText, countOf,
+  expiryBuckets, totals, items, allCabinets, pathText, countOf, refresh,
 } from '../data.js'
 
 export default function Home() {
   const nav = useNavigate()
   const [tab, setTab] = useState('d30')
+  const [busy, setBusy] = useState(false)
   const b = expiryBuckets()
   const t = totals()
   const cabinets = allCabinets()
   const recent = [...items].slice(-4).reverse()
+
+  /**
+   * 手动对一次数据库。
+   * 数据是整份拉在内存里的，家里另一个人刚放进去的东西不会自己出现在这。
+   * 转圈至少留半秒，否则内网太快、一闪而过，看着像没点上。
+   */
+  const doRefresh = async () => {
+    if (busy) return
+    setBusy(true)
+    const t0 = Date.now()
+    try {
+      await refresh()
+      toast('已是最新')
+    } catch (e) {
+      toastError(e)
+    } finally {
+      setTimeout(() => setBusy(false), Math.max(0, 480 - (Date.now() - t0)))
+    }
+  }
 
   const list = tab === 'expired' ? b.expired : tab === 'd30' ? b.d30 : b.d90
   const urgent = b.expired.length + b.d30.length
@@ -19,17 +40,27 @@ export default function Home() {
   return (
     <>
       <div className="hero home-hero">
-        <div>
+        <div style={{ flex: 1, minWidth: 0 }}>
           <div className="greet">东西在哪，<span>问我</span></div>
           <div className="tiny muted" style={{ marginTop: 4 }}>
             家里 {t.locations} 处位置 · {t.items} 件物品
           </div>
         </div>
-        <button className="searchbar home-search" onClick={() => nav('/search')}>
-          <Icon name="search" size={17} />
-          <span>搜物品、抽屉、药箱…</span>
-          <kbd className="kbd">/</kbd>
-        </button>
+        <div className="hero-side">
+          <button className="searchbar home-search" onClick={() => nav('/search')}>
+            <Icon name="search" size={17} />
+            <span>搜物品、抽屉、药箱…</span>
+            <kbd className="kbd">/</kbd>
+          </button>
+          <button
+            className={'icon-btn bordered refresh-btn' + (busy ? ' spinning' : '')}
+            onClick={doRefresh}
+            aria-label="刷新数据"
+            title="刷新"
+          >
+            <Icon name="refresh" size={17} />
+          </button>
+        </div>
       </div>
 
       <div className="page" style={{ paddingTop: 14 }}>

@@ -17,6 +17,7 @@ const P = {
   merge: <><rect x="3.5" y="4" width="17" height="7" rx="1.6" /><path d="M12 11v4M8.5 19h7" /></>,
   split: <><rect x="3.5" y="4" width="7.5" height="7" rx="1.6" /><rect x="13" y="4" width="7.5" height="7" rx="1.6" /><path d="M12 14v6M8.5 20h7" /></>,
   undo: <><path d="M4 9h10.5a5 5 0 0 1 0 10H9" /><path d="m7.5 5.5-3.5 3.5 3.5 3.5" /></>,
+  refresh: <><path d="M20.2 12a8.2 8.2 0 1 1-2.4-5.8" /><path d="M20.5 4.2v5.2h-5.2" /></>,
   wand: <><path d="m4 20 11-11" /><path d="M15.5 5.5 18.5 8.5" /><path d="M14 3.5 15 5M19 9l1.5 1M19.5 4.5 18 6M15.5 9.5 14 11" /></>,
   print: <><path d="M7 9V3.5h10V9" /><rect x="3.5" y="9" width="17" height="7.5" rx="2" /><path d="M7 16.5V21h10v-4.5" /></>,
   clock: <><circle cx="12" cy="12" r="8.2" /><path d="M12 7.5V12l3 2" /></>,
