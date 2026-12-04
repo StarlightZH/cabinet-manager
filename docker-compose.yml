@@ -1,0 +1,27 @@
+services:
+  cabinet:
+    build: .
+    image: cabinet-manager:1.0
+    container_name: cabinet
+    restart: unless-stopped
+    ports:
+      - "8088:8088"
+    environment:
+      TZ: Asia/Shanghai
+      CABINET_DATA_DIR: /data
+      CABINET_BACKUP_DIR: /backup
+      CABINET_BACKUP_KEEP: "30"
+      CABINET_BACKUP_HOUR: "3"
+      # 首次启动是否导入一套演示数据。从零开始就设 "0"
+      CABINET_SEED: "1"
+    volumes:
+      - ./data:/data
+      # 备份放哪。默认跟项目放一起；想放到别的盘（比如群晖的数据卷）就在
+      # 同目录建个 .env 写 CABINET_BACKUP_PATH=/mnt/backup/cabinet
+      - ${CABINET_BACKUP_PATH:-./backups}:/backup
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

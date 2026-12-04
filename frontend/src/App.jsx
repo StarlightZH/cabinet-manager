@@ -1,0 +1,171 @@
+import React, { useEffect, useState } from 'react'
+import { Routes, Route, useLocation, useParams, useNavigate } from 'react-router-dom'
+import { BottomNav } from './components/ui.jsx'
+import Sidebar from './components/Sidebar.jsx'
+import { useDb, refresh } from './data.js'
+import { api } from './api.js'
+
+import Home from './pages/Home.jsx'
+import Locations from './pages/Locations.jsx'
+import LocationManager from './pages/LocationManager.jsx'
+import RoomView from './pages/RoomView.jsx'
+import CabinetView from './pages/CabinetView.jsx'
+import CabinetEditor from './pages/CabinetEditor.jsx'
+import LocationDetail from './pages/LocationDetail.jsx'
+import ItemForm from './pages/ItemForm.jsx'
+import SearchPage from './pages/SearchPage.jsx'
+import PrintLabels from './pages/PrintLabels.jsx'
+import Settings from './pages/Settings.jsx'
+import Account from './pages/Account.jsx'
+import Login from './pages/Login.jsx'
+import Setup from './pages/Setup.jsx'
+
+/** 扫码短链落地：把 /p/<token> 换成 /loc/<id> */
+function ScanLanding() {
+  const { token } = useParams()
+  const nav = useNavigate()
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    api.resolve(token)
+      .then((r) => { if (alive) nav('/loc/' + r.id, { replace: true }) })
+      .catch((e) => { if (alive) setErr(e.message) })
+    return () => { alive = false }
+  }, [token, nav])
+
+  if (err) {
+    return (
+      <div className="empty-state">
+        打不开这个位置
+        <div className="tiny muted" style={{ marginTop: 8 }}>{err}</div>
+        <button className="btn sm" style={{ marginTop: 16 }} onClick={() => nav('/')}>回首页</button>
+      </div>
+    )
+  }
+  return <div className="splash">正在打开…</div>
+}
+
+function Splash({ text = '正在打开…' }) {
+  return (
+    <div className="splash">
+      <span className="splash-dot" />
+      {text}
+    </div>
+  )
+}
+
+/**
+ * 兜底错误边界。
+ * 家庭应用没有监控，出问题时最怕白屏——至少让用户看到发生了什么、能回首页。
+ */
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props)
+    this.state = { error: null }
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error }
+  }
+
+  componentDidCatch(error, info) {
+    console.error('页面出错了', error, info)
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children
+    return (
+      <div className="empty-state">
+        这一页出错了
+        <div className="tiny muted" style={{ marginTop: 8, maxWidth: 420, lineHeight: 1.7 }}>
+          {String(this.state.error?.message || this.state.error)}
+        </div>
+        <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+          <button className="btn sm" onClick={() => this.setState({ error: null })}>再试一次</button>
+          <button className="btn sm primary" onClick={() => { window.location.href = '/' }}>回首页</button>
+        </div>
+      </div>
+    )
+  }
+}
+
+export default function App() {
+  const { pathname } = useLocation()
+  // 一个订阅点：任何数据变化都会重渲染整棵树，页面里的同步选择器拿到新值
+  useDb()
+
+  const [auth, setAuth] = useState({ phase: 'loading', user: null, error: '' })
+
+  const boot = async () => {
+    setAuth({ phase: 'loading', user: null, error: '' })
+    try {
+      const b = await api.bootstrap()
+      if (!b.initialized) return setAuth({ phase: 'setup', user: null, error: '' })
+
+      let user = null
+      try {
+        user = await api.me()
+      } catch (e) {
+        if (e.status === 401) return setAuth({ phase: 'login', user: null, error: '' })
+        throw e
+      }
+      await refresh()
+      setAuth({ phase: 'ready', user, error: '' })
+    } catch (e) {
+      setAuth({ phase: 'error', user: null, error: e.message || '服务没响应' })
+    }
+  }
+
+  useEffect(() => { boot() }, [])
+
+  if (auth.phase === 'loading') return <Splash />
+  if (auth.phase === 'error') {
+    return (
+      <div className="auth-page">
+        <div className="auth-card">
+          <h1 style={{ fontSize: 18, marginBottom: 8 }}>连不上服务</h1>
+          <div className="tiny muted" style={{ lineHeight: 1.8, marginBottom: 16 }}>{auth.error}</div>
+          <button className="btn primary block" onClick={boot}>重试</button>
+        </div>
+      </div>
+    )
+  }
+  if (auth.phase === 'setup') {
+    return <Setup onDone={async (user) => { await refresh(); setAuth({ phase: 'ready', user, error: '' }) }} />
+  }
+  if (auth.phase === 'login') {
+    return <Login onDone={async (user) => { await refresh(); setAuth({ phase: 'ready', user, error: '' }) }} />
+  }
+
+  const bare = pathname.endsWith('/edit') || pathname.startsWith('/print') || pathname.startsWith('/item/')
+  const wide = pathname.endsWith('/edit') || pathname.startsWith('/print')
+
+  return (
+    <div className={'app' + (wide ? ' wide' : '')}>
+      <Sidebar user={auth.user} />
+      <div className="main">
+        <ErrorBoundary key={pathname}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/locations" element={<Locations />} />
+            <Route path="/locations/manage" element={<LocationManager />} />
+            <Route path="/room/:id" element={<RoomView />} />
+            <Route path="/cabinet/:id" element={<CabinetView />} />
+            <Route path="/cabinet/:id/edit" element={<CabinetEditor />} />
+            <Route path="/loc/:id" element={<LocationDetail />} />
+            <Route path="/item/new" element={<ItemForm />} />
+            <Route path="/item/:id" element={<ItemForm />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/print" element={<PrintLabels />} />
+            <Route path="/settings" element={<Settings user={auth.user} />} />
+            <Route path="/account" element={<Account user={auth.user} />} />
+            <Route path="/p/:token" element={<ScanLanding />} />
+            <Route path="*" element={<div className="empty-state">这个页面不存在</div>} />
+          </Routes>
+        </ErrorBoundary>
+      </div>
+      {!bare && <BottomNav />}
+    </div>
+  )
+}
