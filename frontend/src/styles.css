@@ -29,6 +29,12 @@
   --shadow-up: 0 -4px 16px rgba(33, 30, 26, 0.06);
   --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", "Helvetica Neue", sans-serif;
+
+  /* 顶部让位。装到主屏后，状态栏那层毛玻璃不只占住 safe-area 这么高，
+     还会往下渐隐着多糊三十来像素——只按 safe-area 留白，贴上去的标题
+     会被压出一圈糊边（字号越大越明显）。所有顶在最上面的元素统一用这个值。 */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --top-clear: calc(var(--safe-top) + 36px);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -89,7 +95,7 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 .topbar {
   display: flex; align-items: center; gap: 10px;
   /* 装到主屏后刘海/状态栏会压在内容上，顶栏自己把这段让出来，滚动吸顶时也能盖住 */
-  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  padding: var(--top-clear) 16px 12px;
   position: sticky; top: 0; z-index: 20;
   background: rgba(246, 243, 237, 0.92);
   backdrop-filter: blur(14px);
@@ -131,7 +137,7 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 .searchbar input::placeholder { color: var(--faint); }
 
 /* ---------- hero ---------- */
-.hero { padding: calc(4px + env(safe-area-inset-top)) 16px 0; }
+.hero { padding: var(--top-clear) 16px 0; }
 .hero .greet { font-size: 22px; font-weight: 600; letter-spacing: -0.4px; line-height: 1.3; }
 .hero .greet span { color: var(--brand); }
 
@@ -614,7 +620,7 @@ textarea.input { resize: vertical; min-height: 72px; }
   border-radius: 13px; transition: background 0.12s, border-color 0.12s;
 }
 .res-item:hover { background: var(--surface-2); border-color: var(--line-strong); }
-.search-wrap { max-width: 100%; padding-top: env(safe-area-inset-top); }
+.search-wrap { max-width: 100%; padding-top: var(--top-clear); }
 @media (min-width: 980px) { .search-wrap { max-width: 1080px; } }
 
 /* 录入表单：桌面上照片/基础信息在左，数量与位置在右 */
@@ -1053,7 +1059,7 @@ button, a, .cell, .row, .card.tap, .chips > *, .stepper > * {
 /* 连不上服务时的常驻提示（NAS 重启、断电时会出现） */
 .conn-bar {
   position: fixed; left: 50%; transform: translateX(-50%);
-  top: calc(10px + env(safe-area-inset-top));
+  top: calc(var(--safe-top) + 40px);
   z-index: 300;
   display: flex; align-items: center; gap: 8px;
   max-width: calc(100vw - 24px);
