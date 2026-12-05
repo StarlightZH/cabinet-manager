@@ -18,7 +18,7 @@ export default function SearchPage() {
       <div className="page-head search-wrap" style={{ position: 'sticky', top: 0, background: 'rgba(246,243,237,.94)', backdropFilter: 'blur(14px)', zIndex: 20, paddingBottom: 12 }}>
         <div className="searchbar active" style={{ marginTop: 8 }}>
           <Icon name="search" size={17} />
-          <input autoFocus placeholder="搜物品、抽屉、药箱…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input placeholder="搜物品、抽屉、药箱…" value={q} onChange={(e) => setQ(e.target.value)} />
           {q && (
             <button onClick={() => setQ('')} style={{ color: 'var(--faint)', fontSize: 16, lineHeight: 1 }}>×</button>
           )}

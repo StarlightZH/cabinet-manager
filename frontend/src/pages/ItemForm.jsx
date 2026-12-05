@@ -305,7 +305,7 @@ export default function ItemForm() {
 
             <div className="field">
               <label>名称</label>
-              <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="比如：布洛芬缓释胶囊" autoFocus={!editing} />
+              <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="比如：布洛芬缓释胶囊" />
             </div>
 
             <div className="field">
