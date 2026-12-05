@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Icon, TopBar, Thumb, ExpiryBadge } from '../components/ui.jsx'
 import { searchItems, CATEGORIES, byId, pathText } from '../data.js'
@@ -8,26 +8,14 @@ const SUGGEST = ['布洛芬', '创可贴', '药箱', '充电线', '冬被', '挂
 /**
  * 搜索页。
  *
- * 带着 ?q= 进来（首页搜索框已经打了一半）就地接着打：自动聚焦、光标落末尾。
- * 从底部导航空手进来则不动焦点——以前一进页面就弹键盘，把「常搜的」全挡住了。
+ * 关键词可以从 /search?q= 带进来（首页那个框按了搜索），但进来后不抢焦点：
+ * 跳过来是为了看结果，键盘不该自己弹起来盖住半屏。想改词再点输入框。
  */
 export default function SearchPage() {
   const nav = useNavigate()
   const [sp] = useSearchParams()
   const [q, setQ] = useState(() => sp.get('q') || '')
   const [cat, setCat] = useState('全部')
-  const inputRef = useRef(null)
-  const carried = !!sp.get('q')
-
-  useEffect(() => {
-    if (!carried) return
-    const el = inputRef.current
-    if (!el) return
-    el.focus()
-    // 光标放到词尾，接着往下打
-    const n = el.value.length
-    try { el.setSelectionRange(n, n) } catch { /* 某些输入法不支持，忽略 */ }
-  }, [carried])
 
   const all = useMemo(() => searchItems(q), [q])
   const results = all.filter((r) => cat === '全部' || r.item.category === cat)
@@ -38,7 +26,6 @@ export default function SearchPage() {
         <div className="searchbar active" style={{ marginTop: 8 }}>
           <Icon name="search" size={17} />
           <input
-            ref={inputRef}
             placeholder="搜物品、抽屉、药箱…"
             value={q}
             autoComplete="off"

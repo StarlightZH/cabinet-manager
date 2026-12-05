@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon, Thumb, Sec, MiniCabinet, ExpiryBadge } from '../components/ui.jsx'
 import { toast, toastError } from '../toast.js'
@@ -9,33 +9,18 @@ import {
 /**
  * 首页搜索框。
  *
- * 以前是个按钮：点一下先跳到搜索页，而搜索页又不再自动聚焦，等于要点两次
- * 才出键盘。现在它就是个真的输入框——就地开始打字，停 420ms 或者按回车
- * 才带着关键词跳到结果页。这样键盘不用弹一次、收一次、再弹一次。
- *
- * 拼音输入法拼到一半不能跳：中文候选还没上屏时跳过去，跳过去的就是一串
- * 拼音字母。所以组合输入期间只记状态、不排跳转，等 compositionEnd 再说。
+ * 原来是个按钮，点一下先跳搜索页；而搜索页不自动聚焦，等于要点两次才出键盘。
+ * 现在它是真的输入框：点进来就地打字，一个字都不跳。只有自己按「搜索」
+ * （或键盘上的搜索键）才带着关键词跳到结果页——边打边被带走不太好用。
  */
 function HomeSearch({ className, style }) {
   const nav = useNavigate()
   const [q, setQ] = useState('')
   const inputRef = useRef(null)
-  const timer = useRef(0)
-  const composing = useRef(false)
 
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  const jump = (raw) => {
-    clearTimeout(timer.current)
-    const v = raw.trim()
+  const go = () => {
+    const v = q.trim()
     nav('/search' + (v ? '?q=' + encodeURIComponent(v) : ''))
-  }
-
-  // 停一下就跳：不用等回车，也不会每敲一个字就把页面翻走
-  const schedule = (raw) => {
-    clearTimeout(timer.current)
-    if (!raw.trim()) return
-    timer.current = setTimeout(() => jump(raw), 420)
   }
 
   return (
@@ -51,17 +36,8 @@ function HomeSearch({ className, style }) {
         placeholder="搜物品、抽屉、药箱…"
         autoComplete="off"
         enterKeyHint="search"
-        onFocus={() => { clearTimeout(timer.current) }}
-        onChange={(e) => {
-          setQ(e.target.value)
-          if (!composing.current) schedule(e.target.value)
-        }}
-        onCompositionStart={() => { composing.current = true }}
-        onCompositionEnd={(e) => {
-          composing.current = false
-          schedule(e.target.value)
-        }}
-        onKeyDown={(e) => { if (e.key === 'Enter') jump(q) }}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') go() }}
       />
       {q && (
         <button
@@ -71,6 +47,11 @@ function HomeSearch({ className, style }) {
           onClick={() => { setQ(''); inputRef.current?.focus() }}
         >×</button>
       )}
+      <button
+        className="searchbar-go"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => { e.stopPropagation(); go() }}
+      >搜索</button>
     </div>
   )
 }

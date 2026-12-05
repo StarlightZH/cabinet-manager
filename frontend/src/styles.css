@@ -149,6 +149,13 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; }
   flex: 0 0 auto; border: none; background: none; padding: 0 2px;
   color: var(--faint); font-size: 17px; line-height: 1; cursor: pointer;
 }
+/* 首页搜索框右侧那个「搜索」：不点它就不跳页，所以得看得见 */
+.searchbar-go {
+  flex: 0 0 auto; border: none; cursor: pointer; font-family: inherit;
+  background: var(--brand); color: #fff; border-radius: 8px;
+  padding: 2px 8px; font-size: 12px; line-height: 1.6; font-weight: 500;
+}
+.searchbar-go:active { background: var(--brand-dark); }
 
 /* ---------- hero ---------- */
 .hero { padding: var(--top-clear) 16px 0; }
