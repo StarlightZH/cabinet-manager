@@ -6,3 +6,10 @@ qrcode==8.0
 openpyxl==3.1.5
 bcrypt==4.2.1
 APScheduler==3.11.0
+
+# 拍照识别。rapidocr 的 wheel 自带 PP-OCRv6 small 模型，首次调用不联网。
+# opencv 用 headless 版：--no-install-recommends 的容器里没有 libGL，
+# 完整版 opencv 一 import 就崩。
+rapidocr==3.10.0
+onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95

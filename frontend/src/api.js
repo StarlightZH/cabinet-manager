@@ -112,6 +112,14 @@ export const api = {
   // ---- 扫码落地 ----
   resolve: (token) => req(`/api/resolve/${token}`),
 
+  // ---- 拍照识别 ----
+  // 图片走 multipart；engine 是 rapidocr / tesseract，选哪个由前端决定
+  recognize: (file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return req('/api/recognize', { method: 'POST', body: fd })
+  },
+
   // ---- 备份 / 导出 ----
   backups: () => req('/api/backups'),
   doBackup: () => req('/api/backups', { method: 'POST' }),

@@ -19,7 +19,9 @@ services:
       # 备份放哪。默认跟项目放一起；想放到别的盘（比如群晖的数据卷）就在
       # 同目录建个 .env 写 CABINET_BACKUP_PATH=/mnt/backup/cabinet
       - ${CABINET_BACKUP_PATH:-./backups}:/backup
-    mem_limit: 512m
+    # 没装识别时 512m 够用。加了 RapidOCR 之后，onnxruntime + opencv 常驻三百多兆，
+    # 识别时还要再涨一截，512m 会直接被 OOM kill。实测常驻 400m 上下，给 1g 有余量。
+    mem_limit: 1024m
     logging:
       driver: json-file
       options:

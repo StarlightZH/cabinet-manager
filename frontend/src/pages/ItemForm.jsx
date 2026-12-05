@@ -7,6 +7,7 @@ import {
   expiryState, effectiveExpiry, addItem, updateItem, removeItem, hrefOf,
 } from '../data.js'
 import { toast, toastError } from '../toast.js'
+import { recognize } from '../recognize.js'
 
 export default function ItemForm() {
   const { id } = useParams()
@@ -42,23 +43,100 @@ export default function ItemForm() {
   const [busy, setBusy] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
 
+  // 识别结果，以及「有没有自动填过」。
+  // 第一次识别自动填表单；后来重跑（换了照片、或手动点重试）只更新结果卡片，
+  // 不覆盖你已经改过的字。
+  const [ocr, setOcr] = useState(null)
+  const [rawOpen, setRawOpen] = useState(false)
+  const appliedRef = useRef(false)
+  const seqRef = useRef(0)
+
   if (editing && !src) return <div className="empty-state">这件物品找不到了，可能已经被删了</div>
 
   const medDraft = { isMedicine: true, expireOn, openedOn, shelfLifeDays: Number(shelfLife) || 0 }
   const effExpiry = isMed ? effectiveExpiry(medDraft) : null
   const st = isMed && effExpiry ? expiryState(medDraft) : null
 
+  /** 把识别结果填进表单。只填空着的字段，不动你已经打过的字。 */
+  const applyFields = (f) => {
+    if (!f) return
+    if (f.name) setName((v) => (v.trim() ? v : f.name))
+    if (f.spec) setSpec((v) => v || f.spec)
+    if (f.dosageForm) setForm((v) => v || f.dosageForm)
+    if (f.expireOn) setExpireOn((v) => v || f.expireOn)
+    if (f.producedOn) setProducedOn((v) => v || f.producedOn)
+    if (f.isMedicine) {
+      setIsMed(true)
+      setCategory((c) => (c === '药品' ? c : '药品'))
+    }
+  }
+
+  /** 跑一次识别。seq 用来丢过期结果——连着换几张照片时只认最后一张。 */
+  const runOcr = async (input) => {
+    if (!input) {
+      setOcr(null)
+      return
+    }
+    const seq = ++seqRef.current
+    setOcr({ status: 'run' })
+
+    try {
+      const r = await recognize(input)
+      if (seq !== seqRef.current) return
+      if (!r) {
+        setOcr(null)
+        return
+      }
+      setOcr({
+        status: 'ok',
+        ms: r.ms,
+        loadMs: r.loadMs || 0,
+        texts: r.texts,
+        fields: r.fields,
+      })
+      if (!appliedRef.current) {
+        applyFields(r.fields)
+        appliedRef.current = true
+      }
+    } catch (e) {
+      if (seq !== seqRef.current) return
+      setOcr({ status: 'err', error: e.message || '识别失败' })
+    }
+  }
+
   const pickPhoto = (f) => {
     if (!f) return
     setFile(f)
     setPreview(URL.createObjectURL(f))
     setPhotoRemoved(false)
+    setRawOpen(false)
+    appliedRef.current = false
+    runOcr(f)
+  }
+
+  /** 重试：编辑已有物品时手上没有 File，把服务端那张图取回来再跑一次。 */
+  const retryOcr = async () => {
+    let input = file
+    if (!input && preview?.startsWith('/media/')) {
+      try {
+        input = await (await fetch(preview)).blob()
+      } catch {
+        input = null
+      }
+    }
+    if (!input) return
+    appliedRef.current = true // 重跑只更新卡片，不覆盖表单
+    runOcr(input)
   }
 
   const clearPhoto = () => {
     setFile(null)
     setPreview(null)
     setPhotoRemoved(true)
+    // 照片没了，识别结果也就没意义了；同时让还没回来的那次请求作废
+    seqRef.current += 1
+    setOcr(null)
+    setRawOpen(false)
     if (fileInput.current) fileInput.current.value = ''
   }
 
@@ -161,6 +239,69 @@ export default function ItemForm() {
                 </label>
               )}
             </div>
+
+            {/* 识别：拍完自动跑一次，只填空着的字段，结果当建议给人确认 */}
+            {ocr && (
+              <div className={'ocr-card' + (ocr.status === 'err' ? ' bad' : '')}>
+                <div className="ocr-head">
+                  <span className="ocr-name">
+                    {ocr.status === 'err' ? '没认出来' : ocr.status === 'run' ? '识别中…' : '识别结果'}
+                  </span>
+                  {ocr.status === 'ok' && (
+                    <span className="tiny muted">
+                      {ocr.ms} ms
+                      {ocr.loadMs ? ` · 首次另加 ${(ocr.loadMs / 1000).toFixed(1)}s 加载` : ''}
+                    </span>
+                  )}
+                  {ocr.status === 'ok' && (
+                    <button className="ocr-link" onClick={() => setRawOpen((v) => !v)}>
+                      {rawOpen ? '收起原文' : '看原文'}
+                    </button>
+                  )}
+                </div>
+
+                {ocr.status === 'run' && (
+                  <div className="ocr-bar"><i style={{ width: '65%' }} /></div>
+                )}
+
+                {ocr.status === 'err' && (
+                  <div className="tiny" style={{ color: 'var(--red)', lineHeight: 1.6 }}>{ocr.error}</div>
+                )}
+
+                {ocr.status === 'ok' && (
+                  <>
+                    <div className="ocr-fields">
+                      {ocr.fields?.name && <span><b>名称</b>{ocr.fields.name}</span>}
+                      {ocr.fields?.spec && <span><b>规格</b>{ocr.fields.spec}</span>}
+                      {ocr.fields?.dosageForm && <span><b>剂型</b>{ocr.fields.dosageForm}</span>}
+                      {ocr.fields?.expireOn && <span><b>到期</b>{ocr.fields.expireOn}</span>}
+                      {ocr.fields?.producedOn && <span><b>生产</b>{ocr.fields.producedOn}</span>}
+                      {ocr.fields?.approval && <span><b>文号</b>{ocr.fields.approval}</span>}
+                      {ocr.fields?.isMedicine && <span><b>药品</b>是</span>}
+                      {!ocr.fields?.name && !ocr.fields?.spec && !ocr.fields?.expireOn && (
+                        <span className="muted">没解析出字段，看看原文</span>
+                      )}
+                    </div>
+
+                    {rawOpen && (
+                      <pre className="ocr-raw">{ocr.texts.join('\n') || '（没认出文字）'}</pre>
+                    )}
+
+                    <div className="ocr-actions">
+                      <button className="btn sm ghost" onClick={() => applyFields(ocr.fields)}>
+                        填入表单
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {ocr.status === 'err' && (
+                  <div className="ocr-actions">
+                    <button className="btn sm ghost" onClick={retryOcr}>重试</button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="field">
               <label>名称</label>

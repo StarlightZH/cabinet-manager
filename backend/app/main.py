@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .backup import run_backup
 from .db import UPLOAD_DIR, init_db, is_initialized
-from .routers import auth, items, locations, misc
+from .routers import auth, items, locations, misc, recognize
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("cabinet")
@@ -58,6 +58,7 @@ app.include_router(auth.router)
 app.include_router(locations.router)
 app.include_router(items.router)
 app.include_router(misc.router)
+app.include_router(recognize.router)
 
 
 @app.middleware("http")
