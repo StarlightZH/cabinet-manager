@@ -43,10 +43,14 @@ export default function Settings({ user }) {
   const [busy, setBusy] = useState(false)
   const [purgeOpen, setPurgeOpen] = useState(false)
   const [purgeWord, setPurgeWord] = useState('')
+  const [ver, setVer] = useState(null)
 
   const load = () => api.status().then(setStatus).catch(() => {})
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    load()
+    api.version().then(setVer).catch(() => {})
+  }, [])
 
   const backupNow = async () => {
     if (busy) return
@@ -165,7 +169,18 @@ export default function Settings({ user }) {
 
         <Sec title="关于" />
         <div className="rows">
-          <Row icon="alert" title="版本" desc="v1.0 · 自托管 · 仅内网访问" right={<span className="tiny muted">v1.0</span>} />
+          <Row
+            icon="alert"
+            title="版本"
+            desc={ver?.builtAt ? `构建于 ${ver.builtAt}` : 'v1.0 · 自托管 · 仅内网访问'}
+            right={<span className="tiny muted">{ver?.version || 'v1.0'}</span>}
+          />
+          <Row
+            icon="refresh"
+            title="重新载入应用"
+            desc="装成 app 后没有地址栏，用这里换到最新版"
+            onClick={() => window.location.reload()}
+          />
           <Row icon="back" title="退出登录" desc={user?.username} onClick={logout} />
         </div>
 

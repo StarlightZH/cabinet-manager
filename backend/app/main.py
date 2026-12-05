@@ -5,8 +5,11 @@
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
+import re
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -67,6 +70,20 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "same-origin"
+
+    # 装成桌面/主屏 app 之后没有地址栏、没有刷新按钮，重新打开也不一定拿到新版：
+    # 浏览器默认会按启发式缓存 index.html，于是它一直指向已经不存在的旧 bundle。
+    # 所以 HTML 一律不许直接用缓存里的，必须回服务端问一次（没变化就是 304，很便宜）。
+    ctype = response.headers.get("content-type", "")
+    path = request.url.path
+    if path == "/api/version":
+        # 这个接口的全部意义就是「现在磁盘上是什么」，被缓存了就毫无用处
+        response.headers["Cache-Control"] = "no-store"
+    elif ctype.startswith("text/html") or path.endswith(".webmanifest"):
+        response.headers["Cache-Control"] = "no-cache"
+    elif path.startswith("/assets/"):
+        # 文件名带内容哈希，内容变了名字就变了，可以放心长缓存
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
 
 
@@ -87,6 +104,47 @@ app.mount("/media", StaticFiles(directory=UPLOAD_DIR), name="media")
 @app.get("/healthz", include_in_schema=False)
 def healthz():
     return {"ok": True, "initialized": is_initialized()}
+
+
+_build_cache: tuple[float, dict] | None = None
+
+
+def build_info() -> dict:
+    """当前镜像里那份前端产物的身份。
+
+    装成桌面 / 主屏 app 之后没有地址栏也没有刷新按钮，用户没法主动去拿新版。
+    前端拿这里的 js/css 文件名跟手上正在跑的那份比：不一样就说明有新版，
+    顶栏提示一句「点此更新」——不然新功能要等他哪天重启 app 才会出现。
+
+    版本号直接用 index.html 的内容哈希：页面里引用的 bundle 名变了，它必变；
+    只改样式也算新版。
+    """
+    global _build_cache
+    index = STATIC_DIR / "index.html"
+    if not index.exists():
+        return {"version": "", "js": "", "css": "", "builtAt": ""}
+
+    mtime = index.stat().st_mtime
+    if _build_cache and _build_cache[0] == mtime:
+        return _build_cache[1]
+
+    html = index.read_text(encoding="utf-8", errors="replace")
+    js = re.search(r"/assets/(index-[A-Za-z0-9_-]+\.js)", html)
+    css = re.search(r"/assets/(index-[A-Za-z0-9_-]+\.css)", html)
+    info = {
+        "version": hashlib.sha256(html.encode()).hexdigest()[:12],
+        "js": js.group(1) if js else "",
+        "css": css.group(1) if css else "",
+        "builtAt": time.strftime("%Y-%m-%d %H:%M", time.localtime(mtime)),
+    }
+    _build_cache = (mtime, info)
+    return info
+
+
+@app.get("/api/version", include_in_schema=False)
+def version():
+    """不用登录也能问：登录页也可能停在旧版本上。"""
+    return build_info()
 
 
 # SPA 回落：/cabinet/xxx、/loc/xxx 这些前端路由都要给 index.html，

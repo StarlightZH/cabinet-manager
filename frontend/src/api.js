@@ -40,8 +40,9 @@ function setConnected(next) {
   for (const fn of connListeners) fn(next)
 }
 
-async function req(path, { method = 'GET', body, json } = {}) {
+async function req(path, { method = 'GET', body, json, cache } = {}) {
   const opts = { method, credentials: 'same-origin', headers: {} }
+  if (cache) opts.cache = cache
   if (json !== undefined) {
     opts.headers['Content-Type'] = 'application/json'
     opts.body = JSON.stringify(json)
@@ -91,6 +92,7 @@ export const api = {
   login: (username, password) => req('/api/login', { method: 'POST', json: { username, password } }),
   logout: () => req('/api/logout', { method: 'POST' }),
   me: () => req('/api/me'),
+  version: () => req('/api/version', { cache: 'no-store' }),
 
   // ---- 全量数据 ----
   state: () => req('/api/state'),

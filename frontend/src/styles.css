@@ -1088,6 +1088,23 @@ button, a, .cell, .row, .card.tap, .chips > *, .stepper > * {
   to { opacity: 1; transform: translate(-50%, 0); }
 }
 
+/* 有新版本时用品牌色，和「连不上」那条区分开。
+   这条是通栏的：可能停在那儿好一会儿，做成浮在标题上的药丸会一直挡着字，
+   贴顶通栏更像系统通知，也只占状态栏那一块（安全区已经让出来了）。 */
+.conn-bar.update-bar {
+  left: 0; right: 0; top: 0; transform: none;
+  max-width: none; border-radius: 0;
+  padding: calc(7px + env(safe-area-inset-top)) 14px 7px;
+  justify-content: center;
+  background: var(--brand);
+  box-shadow: 0 6px 18px -10px rgba(143, 74, 43, 0.7);
+  animation: update-in 0.2s ease;
+  white-space: nowrap;
+}
+.conn-bar.update-bar button { color: #fff; }
+.conn-bar.update-bar button.later { color: rgba(255, 255, 255, 0.72); font-weight: 500; text-decoration: none; }
+@keyframes update-in { from { opacity: 0; } to { opacity: 1; } }
+
 /* ---------- 拍照识别 ---------- */
 .ocr-card {
   margin-top: 10px; padding: 10px 12px 11px;

@@ -143,6 +143,96 @@ function useLivePull(enabled) {
 }
 
 /**
+ * 手上正在跑的是哪几个文件。
+ *
+ * 装成桌面 / 主屏 app 之后没有地址栏、没有刷新按钮，也就没有「重新打开拿新版」
+ * 这个动作——它只会把你缓存里那份旧的再打开一次。要判断自己是不是旧的，
+ * 只能看自己加载的文件名：bundle 名带内容哈希，发新版必然变。
+ */
+function runningAssets() {
+  const js = (import.meta.url.match(/(index-[A-Za-z0-9_-]+\.js)/) || [])[1] || ''
+  const link = document.querySelector('link[rel="stylesheet"][href*="/assets/"]')
+  const css = link ? (link.getAttribute('href').match(/(index-[A-Za-z0-9_-]+\.css)/) || [])[1] || '' : ''
+  return { js, css }
+}
+
+/**
+ * 隔一会儿问一次服务端「你手上是哪个版本」，对不上就提示更新。
+ *
+ * 不做自动刷新：用户可能正填着表单或者拖柜子布局，默默把页面换掉等于丢数据。
+ * 只在他自己点「更新」时才 reload。
+ *
+ * 「稍后」按版本号记在 sessionStorage 里——同一个版本不再烦他，
+ * 下次真发了新版还会再提示一次。
+ */
+function useAppUpdate() {
+  const [info, setInfo] = useState(null)
+  const [skip, setSkip] = useState(() => sessionStorage.getItem('app.update.skip') || '')
+
+  useEffect(() => {
+    let alive = true
+
+    const check = async () => {
+      try {
+        const v = await api.version()
+        if (!alive || !v?.js) return
+        const mine = runningAssets()
+        const stale = (mine.js && mine.js !== v.js) || (mine.css && v.css && mine.css !== v.css)
+        setInfo(stale ? v : null)
+      } catch {
+        /* 连不上时不提示更新，顶部那条连线条已经在说这件事了 */
+      }
+    }
+
+    check()
+    const onBack = () => { if (document.visibilityState === 'visible') check() }
+    document.addEventListener('visibilitychange', onBack)
+    window.addEventListener('focus', onBack)
+    window.addEventListener('pageshow', onBack)
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') check()
+    }, 60000)
+
+    return () => {
+      alive = false
+      document.removeEventListener('visibilitychange', onBack)
+      window.removeEventListener('focus', onBack)
+      window.removeEventListener('pageshow', onBack)
+      clearInterval(timer)
+    }
+  }, [])
+
+  const visible = info && info.version !== skip ? info : null
+
+  return {
+    info: visible,
+    later: () => {
+      if (!info) return
+      sessionStorage.setItem('app.update.skip', info.version)
+      setSkip(info.version)
+    },
+    update: () => {
+      // 带上版本号再 reload：老部署的 index.html 可能还在浏览器缓存里，
+      // 同一个 URL 刷新会拿到同一份旧页面。换了查询串就绕开了缓存。
+      const url = new URL(window.location.href)
+      url.searchParams.set('_v', info?.version || String(Date.now()))
+      window.location.replace(url.toString())
+    },
+  }
+}
+
+function UpdateBar({ info, onUpdate, onLater }) {
+  if (!info) return null
+  return (
+    <div className="conn-bar update-bar" role="status">
+      <span>新版本已就绪{info.builtAt ? `（${info.builtAt}）` : ''}</span>
+      <button onClick={onUpdate}>更新</button>
+      <button className="later" onClick={onLater}>稍后</button>
+    </div>
+  )
+}
+
+/**
  * 兜底错误边界。
  * 家庭应用没有监控，出问题时最怕白屏——至少让用户看到发生了什么、能回首页。
  */
@@ -186,6 +276,15 @@ export default function App() {
 
   const bare = pathname.endsWith('/edit') || pathname.startsWith('/print') || pathname.startsWith('/item/')
   useLivePull(auth.phase === 'ready' && !bare)
+  const update = useAppUpdate()
+
+  // 更新时为了绕开缓存加的 ?_v=xxx，拿到新页面后就抹掉，别留在地址上
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('_v')) return
+    url.searchParams.delete('_v')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  }, [])
 
   const boot = async () => {
     setAuth({ phase: 'loading', user: null, error: '' })
@@ -233,6 +332,7 @@ export default function App() {
   return (
     <>
       <ConnectionBar />
+      <UpdateBar info={update.info} onUpdate={update.update} onLater={update.later} />
       <div className={'app' + (wide ? ' wide' : '')}>
         <ScrollManager />
         <Sidebar user={auth.user} />
