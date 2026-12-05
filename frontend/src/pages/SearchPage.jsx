@@ -1,14 +1,33 @@
-import React, { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Icon, TopBar, Thumb, ExpiryBadge } from '../components/ui.jsx'
 import { searchItems, CATEGORIES, byId, pathText } from '../data.js'
 
 const SUGGEST = ['布洛芬', '创可贴', '药箱', '充电线', '冬被', '挂面']
 
+/**
+ * 搜索页。
+ *
+ * 带着 ?q= 进来（首页搜索框已经打了一半）就地接着打：自动聚焦、光标落末尾。
+ * 从底部导航空手进来则不动焦点——以前一进页面就弹键盘，把「常搜的」全挡住了。
+ */
 export default function SearchPage() {
   const nav = useNavigate()
-  const [q, setQ] = useState('')
+  const [sp] = useSearchParams()
+  const [q, setQ] = useState(() => sp.get('q') || '')
   const [cat, setCat] = useState('全部')
+  const inputRef = useRef(null)
+  const carried = !!sp.get('q')
+
+  useEffect(() => {
+    if (!carried) return
+    const el = inputRef.current
+    if (!el) return
+    el.focus()
+    // 光标放到词尾，接着往下打
+    const n = el.value.length
+    try { el.setSelectionRange(n, n) } catch { /* 某些输入法不支持，忽略 */ }
+  }, [carried])
 
   const all = useMemo(() => searchItems(q), [q])
   const results = all.filter((r) => cat === '全部' || r.item.category === cat)
@@ -18,9 +37,21 @@ export default function SearchPage() {
       <div className="page-head search-wrap" style={{ position: 'sticky', top: 0, background: 'rgba(246,243,237,.94)', backdropFilter: 'blur(14px)', zIndex: 20, paddingBottom: 12 }}>
         <div className="searchbar active" style={{ marginTop: 8 }}>
           <Icon name="search" size={17} />
-          <input placeholder="搜物品、抽屉、药箱…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input
+            ref={inputRef}
+            placeholder="搜物品、抽屉、药箱…"
+            value={q}
+            autoComplete="off"
+            enterKeyHint="search"
+            onChange={(e) => setQ(e.target.value)}
+          />
           {q && (
-            <button onClick={() => setQ('')} style={{ color: 'var(--faint)', fontSize: 16, lineHeight: 1 }}>×</button>
+            <button
+              className="searchbar-x"
+              aria-label="清空"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setQ('')}
+            >×</button>
           )}
         </div>
         {q && (

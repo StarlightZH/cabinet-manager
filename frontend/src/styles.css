@@ -130,11 +130,25 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; }
   display: flex; align-items: center; gap: 9px;
   background: var(--surface); border: 1px solid var(--line);
   border-radius: 12px; padding: 11px 13px; color: var(--faint);
-  font-size: 14.5px; box-shadow: var(--shadow);
+  font-size: 14.5px; box-shadow: var(--shadow); cursor: text;
 }
 .searchbar.active { color: var(--text); }
-.searchbar input { border: none; outline: none; flex: 1; background: transparent; font-size: 14.5px; }
+/* 首页那个框现在是真输入框了，聚焦时得看出「可以打字了」 */
+.searchbar:focus-within,
+.searchbar.active:focus-within {
+  color: var(--text); border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(176, 96, 58, 0.12);
+}
+.searchbar input {
+  border: none; outline: none; flex: 1; min-width: 0;
+  background: transparent; font-size: 14.5px; color: var(--text);
+}
 .searchbar input::placeholder { color: var(--faint); }
+/* 有字才出现的清空键 */
+.searchbar-x {
+  flex: 0 0 auto; border: none; background: none; padding: 0 2px;
+  color: var(--faint); font-size: 17px; line-height: 1; cursor: pointer;
+}
 
 /* ---------- hero ---------- */
 .hero { padding: var(--top-clear) 16px 0; }
@@ -659,14 +673,9 @@ textarea.input { resize: vertical; min-height: 72px; }
   .editor-wrap > div:last-child { position: sticky; top: 16px; }
 }
 
-/* 首页搜索框：手机版在内容区，桌面版在标题右侧 */
+/* 首页搜索框：手机版在内容区，桌面版在标题右侧。现在都是能直接打字的输入框 */
 .home-search-sm { display: flex; }
 @media (min-width: 760px) { .home-search-sm { display: none; } }
-.kbd {
-  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
-  border-radius: 5px; border: 1px solid var(--line); background: var(--surface-2);
-  font-family: inherit; font-size: 11px; color: var(--faint);
-}
 
 @media (min-width: 980px) {
   .home-cols { align-items: stretch; }

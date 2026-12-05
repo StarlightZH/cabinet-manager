@@ -1,10 +1,79 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon, Thumb, Sec, MiniCabinet, ExpiryBadge } from '../components/ui.jsx'
 import { toast, toastError } from '../toast.js'
 import {
   expiryBuckets, totals, items, allCabinets, pathText, countOf, refresh,
 } from '../data.js'
+
+/**
+ * 首页搜索框。
+ *
+ * 以前是个按钮：点一下先跳到搜索页，而搜索页又不再自动聚焦，等于要点两次
+ * 才出键盘。现在它就是个真的输入框——就地开始打字，停 420ms 或者按回车
+ * 才带着关键词跳到结果页。这样键盘不用弹一次、收一次、再弹一次。
+ *
+ * 拼音输入法拼到一半不能跳：中文候选还没上屏时跳过去，跳过去的就是一串
+ * 拼音字母。所以组合输入期间只记状态、不排跳转，等 compositionEnd 再说。
+ */
+function HomeSearch({ className, style }) {
+  const nav = useNavigate()
+  const [q, setQ] = useState('')
+  const inputRef = useRef(null)
+  const timer = useRef(0)
+  const composing = useRef(false)
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const jump = (raw) => {
+    clearTimeout(timer.current)
+    const v = raw.trim()
+    nav('/search' + (v ? '?q=' + encodeURIComponent(v) : ''))
+  }
+
+  // 停一下就跳：不用等回车，也不会每敲一个字就把页面翻走
+  const schedule = (raw) => {
+    clearTimeout(timer.current)
+    if (!raw.trim()) return
+    timer.current = setTimeout(() => jump(raw), 420)
+  }
+
+  return (
+    <div
+      className={'searchbar ' + className}
+      style={style}
+      onClick={() => inputRef.current?.focus()}
+    >
+      <Icon name="search" size={17} />
+      <input
+        ref={inputRef}
+        value={q}
+        placeholder="搜物品、抽屉、药箱…"
+        autoComplete="off"
+        enterKeyHint="search"
+        onFocus={() => { clearTimeout(timer.current) }}
+        onChange={(e) => {
+          setQ(e.target.value)
+          if (!composing.current) schedule(e.target.value)
+        }}
+        onCompositionStart={() => { composing.current = true }}
+        onCompositionEnd={(e) => {
+          composing.current = false
+          schedule(e.target.value)
+        }}
+        onKeyDown={(e) => { if (e.key === 'Enter') jump(q) }}
+      />
+      {q && (
+        <button
+          className="searchbar-x"
+          aria-label="清空"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => { setQ(''); inputRef.current?.focus() }}
+        >×</button>
+      )}
+    </div>
+  )
+}
 
 export default function Home() {
   const nav = useNavigate()
@@ -47,11 +116,7 @@ export default function Home() {
           </div>
         </div>
         <div className="hero-side">
-          <button className="searchbar home-search" onClick={() => nav('/search')}>
-            <Icon name="search" size={17} />
-            <span>搜物品、抽屉、药箱…</span>
-            <kbd className="kbd">/</kbd>
-          </button>
+          <HomeSearch className="home-search" />
           <button
             className={'icon-btn bordered refresh-btn' + (busy ? ' spinning' : '')}
             onClick={doRefresh}
@@ -64,10 +129,7 @@ export default function Home() {
       </div>
 
       <div className="page" style={{ paddingTop: 14 }}>
-        <button className="searchbar home-search-sm" style={{ width: '100%' }} onClick={() => nav('/search')}>
-          <Icon name="search" size={17} />
-          <span>搜物品、抽屉、药箱…</span>
-        </button>
+        <HomeSearch className="home-search-sm" style={{ width: '100%' }} />
 
         <div className="stats">
           <div className="stat"><div className="n">{t.locations}</div><div className="l">收纳位置</div></div>
